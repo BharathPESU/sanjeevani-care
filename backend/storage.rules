@@ -1,0 +1,125 @@
+// ===========================================
+// Cloud Storage Security Rules
+// ===========================================
+// Deploy with: firebase deploy --only storage
+
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    
+    // ============================================
+    // Helper Functions
+    // ============================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+    
+    // Check file size (max 10MB for medical records)
+    function isValidRecordSize() {
+      return request.resource.size < 10 * 1024 * 1024;
+    }
+    
+    // Check file size (max 5MB for profile images)
+    function isValidImageSize() {
+      return request.resource.size < 5 * 1024 * 1024;
+    }
+    
+    // Allowed content types for medical records
+    function isValidMedicalRecordType() {
+      return request.resource.contentType.matches('image/jpeg') ||
+             request.resource.contentType.matches('image/png') ||
+             request.resource.contentType.matches('image/webp') ||
+             request.resource.contentType.matches('image/heic') ||
+             request.resource.contentType.matches('image/heif') ||
+             request.resource.contentType == 'application/pdf';
+    }
+    
+    // Allowed content types for images only
+    function isValidImageType() {
+      return request.resource.contentType.matches('image/jpeg') ||
+             request.resource.contentType.matches('image/png') ||
+             request.resource.contentType.matches('image/webp');
+    }
+    
+    // ============================================
+    // Medical Records
+    // ============================================
+    // Path: /records/{userId}/{recordId}/{fileName}
+    match /records/{userId}/{recordId}/{fileName} {
+      // Only owner can read their records
+      allow read: if isAuthenticated() && isOwner(userId);
+      
+      // Only owner can upload, with restrictions
+      allow create: if isAuthenticated() && 
+                       isOwner(userId) && 
+                       isValidRecordSize() && 
+                       isValidMedicalRecordType();
+      
+      // No updates to existing files (immutable records)
+      allow update: if false;
+      
+      // Only owner can delete
+      allow delete: if isAuthenticated() && isOwner(userId);
+    }
+    
+    // Legacy path support (flat structure)
+    match /records/{userId}/{recordId} {
+      allow read: if isAuthenticated() && isOwner(userId);
+      allow create: if isAuthenticated() && 
+                       isOwner(userId) && 
+                       isValidRecordSize() && 
+                       isValidMedicalRecordType();
+      allow update: if false;
+      allow delete: if isAuthenticated() && isOwner(userId);
+    }
+    
+    // ============================================
+    // Profile Pictures
+    // ============================================
+    match /profiles/{userId}/avatar {
+      // Any authenticated user can read profile pictures
+      allow read: if isAuthenticated();
+      
+      // Only owner can write their avatar
+      allow write: if isAuthenticated() && 
+                      isOwner(userId) && 
+                      isValidImageSize() &&
+                      isValidImageType();
+    }
+    
+    // ============================================
+    // Prescription Scans (for quick scan feature)
+    // ============================================
+    match /scans/{userId}/{scanId} {
+      allow read: if isAuthenticated() && isOwner(userId);
+      allow create: if isAuthenticated() && 
+                       isOwner(userId) && 
+                       isValidRecordSize() && 
+                       isValidMedicalRecordType();
+      allow delete: if isAuthenticated() && isOwner(userId);
+    }
+    
+    // ============================================
+    // Temporary uploads (for processing)
+    // ============================================
+    match /temp/{userId}/{fileName} {
+      allow read: if isAuthenticated() && isOwner(userId);
+      allow create: if isAuthenticated() && 
+                       isOwner(userId) && 
+                       isValidRecordSize();
+      allow delete: if isAuthenticated() && isOwner(userId);
+    }
+    
+    // ============================================
+    // Deny all other access
+    // ============================================
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

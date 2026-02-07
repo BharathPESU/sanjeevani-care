@@ -1,0 +1,196 @@
+// ===========================================
+// Firestore Security Rules
+// ===========================================
+// Healthcare-Grade Security Rules
+// Deploy with: firebase deploy --only firestore:rules --project gemini-hackthon-39487
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ============================================
+    // Helper Functions
+    // ============================================
+    
+    // Check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Check if user has verified their email
+    function isEmailVerified() {
+      return isAuthenticated() && request.auth.token.email_verified == true;
+    }
+    
+    // Check if user owns this document (by document ID)
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    // Check if user is accessing their own data (by userId field)
+    function isOwnDocument() {
+      return isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+    
+    // Check if incoming data userId matches auth uid
+    function isCreatingOwnDocument() {
+      return isAuthenticated() && request.auth.uid == request.resource.data.userId;
+    }
+    
+    // Validate required string field
+    function hasValidString(field) {
+      return request.resource.data[field] is string && 
+             request.resource.data[field].size() > 0;
+    }
+    
+    // ============================================
+    // User Profiles (Healthcare - Sensitive Data)
+    // ============================================
+    match /profiles/{userId} {
+      // Users can only read/write their own profile
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId);
+      allow delete: if false; // Profiles should not be deleted - HIPAA compliance
+    }
+    
+    // User data collection (for frontend profile management)
+    match /users/{userId} {
+      // Users can only read/write their own data
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId);
+      allow delete: if false; // User data protected - HIPAA compliance
+    }
+    
+    // ============================================
+    // Doctors (Public Read, Admin Write)
+    // ============================================
+    match /doctors/{doctorId} {
+      // Anyone can read doctor information
+      allow read: if true;
+      // Only admin can write (handled server-side)
+      allow write: if false;
+    }
+    
+    // ============================================
+    // Appointments
+    // ============================================
+    match /appointments/{appointmentId} {
+      // Users can only read their own appointments
+      allow read: if isOwnDocument();
+      // Create only through server (to validate slot availability)
+      allow create: if false;
+      // Update only through server
+      allow update: if false;
+      allow delete: if false;
+    }
+    
+    // ============================================
+    // Medicines
+    // ============================================
+    match /medicines/{medicineId} {
+      allow read: if isOwnDocument();
+      allow create: if isAuthenticated() && 
+                      request.resource.data.userId == request.auth.uid;
+      allow update: if isOwnDocument();
+      allow delete: if isOwnDocument();
+    }
+    
+    // ============================================
+    // Medicine Logs
+    // ============================================
+    match /medicineLogs/{logId} {
+      allow read: if isOwnDocument();
+      allow create: if isAuthenticated() && 
+                      request.resource.data.userId == request.auth.uid;
+      allow update: if false; // Logs are immutable
+      allow delete: if false;
+    }
+    
+    // ============================================
+    // Medical Records
+    // ============================================
+    match /medicalRecords/{recordId} {
+      allow read: if isOwnDocument();
+      // Create only through server (for file upload)
+      allow create: if false;
+      allow update: if isOwnDocument();
+      allow delete: if isOwnDocument();
+    }
+    
+    // ============================================
+    // Chat Sessions
+    // ============================================
+    match /chatSessions/{sessionId} {
+      allow read: if isOwnDocument();
+      allow create: if isAuthenticated() && 
+                      request.resource.data.userId == request.auth.uid;
+      allow update: if isOwnDocument();
+      allow delete: if false;
+    }
+    
+    // ============================================
+    // Chat Messages
+    // ============================================
+    match /chatMessages/{messageId} {
+      allow read: if isOwnDocument();
+      allow create: if isAuthenticated() && 
+                      request.resource.data.userId == request.auth.uid;
+      allow update: if false; // Messages are immutable
+      allow delete: if false;
+    }
+    
+    // ============================================
+    // Scanned Documents (Cloud Storage Metadata)
+    // ============================================
+    match /scanned_documents/{documentId} {
+      // Users can only read their own scanned documents
+      allow read: if isOwnDocument();
+      // Users can create documents for themselves
+      allow create: if isAuthenticated() && 
+                      request.resource.data.userId == request.auth.uid;
+      // Users can update their own documents
+      allow update: if isOwnDocument();
+      // Users can delete their own documents
+      allow delete: if isOwnDocument();
+    }
+    
+    // ============================================
+    // Hospitals (Public Read Only)
+    // ============================================
+    match /hospitals/{hospitalId} {
+      allow read: if true;
+      allow write: if false; // Admin only
+    }
+    
+    // ============================================
+    // Ambulances (Public Read Only)
+    // ============================================
+    match /ambulances/{ambulanceId} {
+      allow read: if true; // Available ambulances are public info
+      allow write: if false; // Admin/dispatcher only (server-side)
+    }
+    
+    // ============================================
+    // Ambulance Requests
+    // ============================================
+    match /ambulanceRequests/{requestId} {
+      // Users can read their own requests
+      allow read: if isAuthenticated() && 
+                    resource.data.patientId == request.auth.uid;
+      // Create only through server (for validation)
+      allow create: if false;
+      // Update only through server (status changes)
+      allow update: if false;
+      allow delete: if false;
+    }
+    
+    // ============================================
+    // Deny all other access
+    // ============================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

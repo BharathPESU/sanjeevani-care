@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+# Build output (don't ignore for development)
+# dist/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Service account keys (NEVER commit these!)
+*-service-account*.json
+service-account*.json
+*-key.json
+credentials.json
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Test coverage
+coverage/
+
+# Temp files
+*.tmp
+*.temp

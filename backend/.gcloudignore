@@ -1,0 +1,50 @@
+# Files to ignore when deploying to Cloud Build/Cloud Run
+# Similar to .gitignore but for GCP deployments
+
+# Dependencies - will be installed fresh in container
+node_modules/
+
+# Development files
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Test files
+*.test.ts
+*.spec.ts
+__tests__/
+coverage/
+
+# TypeScript source (we only need dist/)
+# Commented out because we build in container
+# src/
+
+# Documentation
+*.md
+!README.md
+
+# Git
+.git/
+.gitignore
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local development
+docker-compose*.yml
+.dockerignore
+
+# Functions (separate deployment)
+functions/

@@ -1,0 +1,8 @@
+{
+  "name": "Sanjeevani Care",
+  "description": "An accessible, elderly-friendly Indian healthcare companion app featuring AI assistance, emergency services, and medication tracking.",
+  "requestFramePermissions": [
+    "geolocation",
+    "microphone"
+  ]
+}
